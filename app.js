@@ -153,6 +153,204 @@ function precargarModelos() {
 
 
 /* =====================================================
+   5. MENÚ DESPLEGABLE DE TEXTURAS
+   =====================================================
+
+   ┌─ QUÉ HACE ESTA SECCIÓN ─────────────────────────────
+   │ 1. Crea un menú desplegable (<select id="textura-select">)
+   │    con el NOMBRE de cada textura, sin vista previa.
+   │ 2. Las opciones se generan solas a partir de
+   │    CATALOGO_TEXTURAS, separadas por tipo (Frente, Espalda,
+   │    Brazos...).
+   │ 3. Al elegir una textura, se carga el archivo desde la
+   │    carpeta "texturas/" y se AGREGA a la lista
+   │    `listaTexturas`. Nada más.
+   │ 4. Muestra la lista en pantalla para comprobar que sí se
+   │    guardó (y también la imprime en la consola del navegador).
+   │
+   ├─ QUÉ NO HACE (parte de la composición) ─────────────
+   │ - No mezcla las texturas en una sola imagen.
+   │ - No pone ninguna textura en el modelo 3D.
+   │ Eso se hace en la función `alCambiarListaTexturas()`
+   │ (punto 5.7), que ya se llama cada vez que la lista cambia.
+   │
+   ├─ CÓMO AGREGAR UNA TEXTURA NUEVA ────────────────────
+   │ 1. Copia el archivo (.png) a la carpeta "texturas/".
+   │ 2. Escribe su nombre de archivo en CATALOGO_TEXTURAS, en el
+   │    tipo que le toque (punto 5.1). Con eso aparece sola en
+   │    el menú.
+   │ (Una página web no puede leer qué archivos hay dentro de
+   │  una carpeta, por eso hay que listarlos aquí.)
+   │
+   └─ CÓMO PROBAR ───────────────────────────────────────
+     Elige una textura en el menú: debe aparecer en
+     "Texturas elegidas" y en la consola (F12) como
+     `listaTexturas`. También puedes escribir
+     `listaTexturas` directo en la consola.
+   ===================================================== */
+
+// 5.1 CATÁLOGO DE TEXTURAS --------------------------------
+// Carpeta donde están los archivos de textura.
+const CARPETA_TEXTURAS = 'texturas/';
+
+// Tipo de textura -> archivos que hay en la carpeta.
+// Los tipos vacíos [] no salen en el menú hasta que tengan archivos.
+const CATALOGO_TEXTURAS = {
+    'Frente':  ['plantilla.png'],
+    'Espalda': [],   // ejemplo: ['espalda_renos.png']
+    'Brazos':  []    // ejemplo: ['brazos_copos.png', 'brazos_rayas.png']
+};
+
+// 5.2 LISTA DE TEXTURAS ELEGIDAS ---------------------------
+// Aquí se van guardando las texturas que elige el usuario, en el
+// orden en que las eligió. Cada elemento tiene esta forma:
+//   {
+//     tipo:    'Frente',            // grupo del catálogo
+//     nombre:  'plantilla',         // nombre legible (el del menú)
+//     archivo: 'plantilla.png',     // archivo dentro de texturas/
+//     textura: THREE.Texture        // ya cargada; textura.image es la
+//   }                               // imagen (sirve para dibujarla en un canvas)
+const listaTexturas = [];
+window.listaTexturas = listaTexturas; // solo para poder revisarla desde la consola
+
+// 5.3 NOMBRE LEGIBLE ---------------------------------------
+// 'renos_rojos.png' -> 'renos rojos'
+function nombreLegible(archivo) {
+    return archivo.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+}
+
+// 5.4 CREAR EL MENÚ DESPLEGABLE ----------------------------
+// Recorre el catálogo y crea las opciones agrupadas por tipo.
+function crearMenuTexturas() {
+    const menu = document.getElementById('textura-select');
+    if (!menu) return;
+
+    menu.innerHTML = '<option value="">-- Elige una textura --</option>';
+
+    for (const [tipo, archivos] of Object.entries(CATALOGO_TEXTURAS)) {
+        if (archivos.length === 0) continue;   // tipo sin archivos: no se muestra
+
+        const grupo = document.createElement('optgroup');
+        grupo.label = tipo;
+
+        archivos.forEach(archivo => {
+            const opcion = document.createElement('option');
+            opcion.value = `${tipo}|${archivo}`;        // guarda tipo y archivo
+            opcion.textContent = nombreLegible(archivo);
+            grupo.appendChild(opcion);
+        });
+
+        menu.appendChild(grupo);
+    }
+
+    menu.addEventListener('change', alElegirTextura);
+}
+
+// 5.5 CUANDO EL USUARIO ELIGE UNA TEXTURA ------------------
+function alElegirTextura(evento) {
+    const menu = evento.target;
+    if (menu.value === '') return;
+
+    const [tipo, archivo] = menu.value.split('|');
+    menu.value = '';   // regresa a "Elige una textura" para poder elegir otra enseguida
+
+    agregarTextura(tipo, archivo);
+}
+
+// Carga el archivo de la carpeta y, si todo sale bien, lo agrega a la lista.
+function agregarTextura(tipo, archivo) {
+    const nombre = nombreLegible(archivo);
+
+    // No se repite la misma textura. (Si se quiere permitir repetidas,
+    // basta con borrar este bloque.)
+    if (listaTexturas.some(t => t.tipo === tipo && t.archivo === archivo)) {
+        mostrarMensajeTextura(`"${nombre}" ya está en la lista`, 'err');
+        return;
+    }
+
+    new THREE.TextureLoader().load(
+        CARPETA_TEXTURAS + archivo,
+
+        // Se cargó bien -> se agrega a la lista
+        (textura) => {
+            textura.colorSpace = THREE.SRGBColorSpace;
+            listaTexturas.push({ tipo, nombre, archivo, textura });
+
+            mostrarListaTexturas();
+            mostrarMensajeTextura(`Textura agregada: ${nombre}`, 'ok');
+            console.log('listaTexturas:', listaTexturas);
+
+            alCambiarListaTexturas();
+        },
+
+        undefined,   // (progreso: no se usa)
+
+        // No se pudo cargar -> NO se agrega y se avisa
+        () => mostrarMensajeTextura(
+            `No se pudo cargar "${archivo}". Revisa que esté en la carpeta ${CARPETA_TEXTURAS}`, 'err')
+    );
+}
+
+// 5.6 MOSTRAR LA LISTA Y LOS MENSAJES EN PANTALLA -----------
+function mostrarListaTexturas() {
+    const ul = document.getElementById('lista-texturas');
+    if (!ul) return;
+
+    ul.innerHTML = '';
+
+    if (listaTexturas.length === 0) {
+        ul.innerHTML = '<li class="vacia">Ninguna todavía</li>';
+        return;
+    }
+
+    listaTexturas.forEach(t => {
+        const li = document.createElement('li');
+        li.textContent = `${t.tipo}: ${t.nombre}`;
+        ul.appendChild(li);
+    });
+}
+
+function mostrarMensajeTextura(texto, tipo) {
+    const msg = document.getElementById('msg-textura');
+    if (!msg) return;
+    msg.textContent = texto;
+    msg.className = tipo;   // 'ok' (verde) o 'err' (rojo)
+}
+
+// 5.7 ★ PUNTO DE ENGANCHE PARA LA COMPOSICIÓN ★ -------------
+// Esta función se ejecuta CADA VEZ que se agrega una textura a la
+// lista (la lista ya viene actualizada en `listaTexturas`).
+//
+// Aquí empieza la parte de la composición:
+//   1. Crear una base TRANSPARENTE (un canvas sin pintar el fondo).
+//   2. Mezclar sobre ella, en orden, todas las texturas de la lista.
+//   3. Guardar el resultado como la textura final única.
+//   4. Ponerla en el modelo 3D (tarjeta "carga de la textura final").
+//
+// Idea para empezar (NO está implementada, es solo una guía):
+//
+//   const canvas = document.createElement('canvas');
+//   canvas.width = canvas.height = 512;
+//   const ctx = canvas.getContext('2d');          // sin fillRect = base transparente
+//   listaTexturas.forEach(t => ctx.drawImage(t.textura.image, 0, 0, 512, 512));
+//   const compuesta = new THREE.CanvasTexture(canvas);
+//   modeloActual.traverse(obj => {
+//       if (obj.isMesh) { obj.material.map = compuesta; obj.material.needsUpdate = true; }
+//   });
+//
+// Ojo: como dice el comentario de arriba (cargarModelo), las
+// coordenadas UV de los modelos todavía hay que ajustarlas para que
+// la textura se vea bien sobre el suéter.
+function alCambiarListaTexturas() {
+    // TODO (composición): escribir aquí la lógica.
+}
+
+// Arranque del menú
+crearMenuTexturas();
+mostrarListaTexturas();
+
+
+/* =====================================================
    6. VALIDACIÓN DE COMPRA (Requisito de Testing)
    ===================================================== */
 window.validarCompra = function() {
