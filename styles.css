@@ -275,3 +275,44 @@ select:focus {
   .app { grid-template-columns: 1fr; }
   .stage { min-height: 360px; }
 }
+
+/* ---------- 9. MENÚ DE TEXTURAS Y LISTA ---------- */
+#msg-textura {
+  min-height: 1.2em;
+  margin: -6px 0 10px;
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+#msg-textura.err { color: var(--rojo); }
+#msg-textura.ok  { color: var(--verde); }
+
+.lista-titulo {
+  margin: 0 0 6px;
+  font-size: .85rem;
+  color: var(--suave);
+}
+
+#lista-texturas {
+  margin: 0 0 15px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#lista-texturas li {
+  padding: 4px 10px;
+  font-size: .85rem;
+  background: var(--lana-2);
+  border: 2px dashed var(--hilo);
+  border-radius: 10px;
+}
+
+#lista-texturas li.vacia {
+  background: none;
+  border: none;
+  padding-left: 0;
+  color: var(--suave);
+}
