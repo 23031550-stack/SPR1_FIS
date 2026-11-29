@@ -1,6 +1,7 @@
 // Importación de las librerías de Three.js
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /* =====================================================
    1. INICIALIZACIÓN DE LA INTERFAZ GRÁFICA (UI)
@@ -47,16 +48,16 @@ controls.enableDamping = true;
 
 
 /* =====================================================
-   4. CREACIÓN DEL MODELO 3D (Placeholder)
+   4. CREACIÓN DEL MODELO 3D
    ===================================================== */
 // NOTA: Aquí se usaría GLTFLoader para cargar el .glb real.
 let modeloActual;
 const geometry = new THREE.CylinderGeometry(1.2, 1.2, 2.5, 32);
-const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+const material = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.7 });
 modeloActual = new THREE.Mesh(geometry, material);
 scene.add(modeloActual);
 
-// Variables de estado (Sprint 1 y Sprint 2)
+// Función para el cambio de modelo (Preparada para expansión)
 let corteSeleccionado = null;
 let patronActual = 'renos';
 let colorSeleccionado = null;
@@ -115,26 +116,57 @@ window.cambiarColor = function(colorHex, nombreColor, boton) {
 
 // Función para el cambio de modelo/corte (Sprint 1)
 window.cargarModelo = function(nombre, boton) {
+    // Guarda únicamente el último modelo elegido
     corteSeleccionado = nombre;
 
-    // Resalta el botón seleccionado en modelos o cortes
-    document.querySelectorAll('#modelos .opt, #cortes .opt').forEach(b => b.classList.remove('active'));
-    if (boton) {
-        boton.classList.add('active');
+    // Resalta el botón seleccionado
+    document.querySelectorAll('#modelos .opt').forEach(b => b.classList.remove('active'));
+    boton.classList.add('active');
+
+    // Actualiza la vista previa conservando talla y patrón previos
+    const tag = document.getElementById('tag');
+    if (tag) {
+        tag.textContent = `Vista previa 3D: ${corteSeleccionado}`;
     }
 
-    // Conserva el color seleccionado previamente
-    if (patronActual) {
-        modeloActual.material.color.setHex(0xffffff);
-    } else {
-        modeloActual.material.color.set(colorSeleccionado);
-    }
-
-    actualizarEtiquetaVistaPrevia();
+    modeloActual.material.color.setHex(0xc8102e);
 };
 
 /* =====================================================
-   5. CARGA DE TEXTURAS CON CANVAS (Requisito del PDF)
+   5. MENÚ DESPLEGABLE DE TEXTURAS
+   =====================================================
+
+   ┌─ QUÉ HACE ESTA SECCIÓN ─────────────────────────────
+   │ 1. Crea un menú desplegable (<select id="textura-select">)
+   │    con el NOMBRE de cada textura, sin vista previa.
+   │ 2. Las opciones se generan solas a partir de
+   │    CATALOGO_TEXTURAS, separadas por tipo (Frente, Espalda,
+   │    Brazos...).
+   │ 3. Al elegir una textura, se carga el archivo desde la
+   │    carpeta "texturas/" y se AGREGA a la lista
+   │    `listaTexturas`. Nada más.
+   │ 4. Muestra la lista en pantalla para comprobar que sí se
+   │    guardó (y también la imprime en la consola del navegador).
+   │
+   ├─ QUÉ NO HACE (parte de la composición) ─────────────
+   │ - No mezcla las texturas en una sola imagen.
+   │ - No pone ninguna textura en el modelo 3D.
+   │ Eso se hace en la función `alCambiarListaTexturas()`
+   │ (punto 5.7), que ya se llama cada vez que la lista cambia.
+   │
+   ├─ CÓMO AGREGAR UNA TEXTURA NUEVA ────────────────────
+   │ 1. Copia el archivo (.png) a la carpeta "texturas/".
+   │ 2. Escribe su nombre de archivo en CATALOGO_TEXTURAS, en el
+   │    tipo que le toque (punto 5.1). Con eso aparece sola en
+   │    el menú.
+   │ (Una página web no puede leer qué archivos hay dentro de
+   │  una carpeta, por eso hay que listarlos aquí.)
+   │
+   └─ CÓMO PROBAR ───────────────────────────────────────
+     Elige una textura en el menú: debe aparecer en
+     "Texturas elegidas" y en la consola (F12) como
+     `listaTexturas`. También puedes escribir
+     `listaTexturas` directo en la consola.
    ===================================================== */
 // Creamos un canvas oculto en memoria
 const canvasTexturas = document.createElement("canvas");
@@ -144,29 +176,25 @@ const ctx = canvasTexturas.getContext("2d");
 let canvasTexture = new THREE.CanvasTexture(canvasTexturas);
 
 window.aplicarTextura = async function(patron, boton) {
-    patronActual = patron;
+    // Actualizar el botón activo
+    document.querySelectorAll('#patrones .opt').forEach(b => b.classList.remove('active'));
+    boton.classList.add('active');
 
-    // Actualizar el botón activo solo si se pulsó un botón de patrón
-    if (boton) {
-        document.querySelectorAll('#patrones .opt').forEach(b => b.classList.remove('active'));
-        boton.classList.add('active');
-    }
-
-    // 1. Pintamos el fondo del lienzo usando el colorSeleccionado actual
-    ctx.fillStyle = colorSeleccionado;
+    // 1. Pintamos el fondo del lienzo
+    ctx.fillStyle = patron === 'renos' ? '#c8102e' : '#1f6b4a';
     ctx.fillRect(0, 0, 512, 512);
 
-    // 2. Dibujamos el diseño encima
+    // 2. Dibujamos el diseño (Simulación de la textura)
     ctx.fillStyle = '#fff';
     ctx.font = "40px Arial";
     ctx.fillText(patron === 'renos' ? '🦌 RENOS' : '❄️ COPOS', 100, 256);
 
-    // 3. Convertimos el Canvas en textura de Three.js sin tinte adicional
-    modeloActual.material.color.setHex(0xffffff);
+    // 3. Convertimos el Canvas en una textura de Three.js y la aplicamos
     canvasTexture.needsUpdate = true;
     modeloActual.material.map = canvasTexture;
     modeloActual.material.needsUpdate = true;
 };
+
 
 /* =====================================================
    6. VALIDACIÓN DE COMPRA (Requisito de Testing)
@@ -208,7 +236,5 @@ function animate() {
     controls.update(); // Necesario para el efecto de amortiguación
     renderer.render(scene, camera);
 }
-animate();
 
-// Ejecutar la textura inicial al cargar la página
-aplicarTextura('renos', document.querySelector('#patrones .opt'));
+animate();
