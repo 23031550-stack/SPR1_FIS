@@ -52,31 +52,86 @@ controls.enableDamping = true;
 // NOTA: Aquí se usaría GLTFLoader para cargar el .glb real.
 let modeloActual;
 const geometry = new THREE.CylinderGeometry(1.2, 1.2, 2.5, 32);
-const material = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.7 });
+const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
 modeloActual = new THREE.Mesh(geometry, material);
 scene.add(modeloActual);
 
-// Función para el cambio de modelo (Preparada para expansión)
+// Variables de estado (Sprint 1 y Sprint 2)
 let corteSeleccionado = null;
+let patronActual = 'renos';
+let colorSeleccionado = null;
+let nombreColorSeleccionado = null;
+let colorValido = false;
 
-// Función para el cambio de modelo (Preparada para expansión)
-window.cargarModelo = function(nombre, boton) {
-    // Guarda únicamente el último modelo elegido
-    corteSeleccionado = nombre;
-
-    // Resalta el botón seleccionado
-    document.querySelectorAll('#modelos .opt').forEach(b => b.classList.remove('active'));
-    boton.classList.add('active');
-
-    // Actualiza la vista previa conservando talla y patrón previos
+function actualizarEtiquetaVistaPrevia() {
     const tag = document.getElementById('tag');
-    if (tag) {
-        tag.textContent = `Vista previa 3D: ${corteSeleccionado}`;
+    if (!tag) return;
+    const textoModelo = corteSeleccionado ? `Vista previa 3D: ${corteSeleccionado}` : 'Vista previa 3D';
+    const textoColor = nombreColorSeleccionado ? ` | Color: ${nombreColorSeleccionado}` : '';
+    tag.textContent = `${textoModelo}${textoColor}`;
+}
+
+// Valida que la cadena no esté vacía y sea un color hexadecimal válido (#RRGGBB)
+function esColorValido(colorHex) {
+    return typeof colorHex === 'string' && /^#[0-9A-Fa-f]{6}$/.test(colorHex.trim());
+}
+
+// Algoritmo: CambioColorModelo (Sprint 2)
+window.cambiarColor = function(colorHex, nombreColor, boton) {
+    // 1. Seleccionar color (Leer colorSeleccionado)
+    const entradaColor = colorHex;
+
+    // 2. Validar color
+    if (!entradaColor || entradaColor.trim() === '' || !esColorValido(entradaColor)) {
+        colorValido = false;
+        alert('Selecciona un color válido');
+        return;
     }
 
-    modeloActual.material.color.setHex(0xc8102e);
+    colorValido = true;
+    colorSeleccionado = entradaColor.trim();
+    nombreColorSeleccionado = nombreColor || 'Personalizado';
+
+    // 3. Cargar color seleccionado (Three.js)
+    if (patronActual) {
+        // Si hay patrón activo, se mantiene material en blanco y se repinta el canvas
+        modeloActual.material.color.setHex(0xffffff);
+        aplicarTextura(patronActual);
+    } else {
+        modeloActual.material.map = null;
+        modeloActual.material.color.set(colorSeleccionado);
+    }
+
+    // 4. Actualizar nuevo color (interfaz y material)
+    document.querySelectorAll('#colores .opt').forEach(b => b.classList.remove('active'));
+    if (boton) {
+        boton.classList.add('active');
+    }
+    modeloActual.material.needsUpdate = true;
+
+    // 5. Mostrar el color en el suéter (etiqueta de vista previa)
+    actualizarEtiquetaVistaPrevia();
 };
 
+// Función para el cambio de modelo/corte (Sprint 1)
+window.cargarModelo = function(nombre, boton) {
+    corteSeleccionado = nombre;
+
+    // Resalta el botón seleccionado en modelos o cortes
+    document.querySelectorAll('#modelos .opt, #cortes .opt').forEach(b => b.classList.remove('active'));
+    if (boton) {
+        boton.classList.add('active');
+    }
+
+    // Conserva el color seleccionado previamente
+    if (patronActual) {
+        modeloActual.material.color.setHex(0xffffff);
+    } else {
+        modeloActual.material.color.set(colorSeleccionado);
+    }
+
+    actualizarEtiquetaVistaPrevia();
+};
 
 /* =====================================================
    5. CARGA DE TEXTURAS CON CANVAS (Requisito del PDF)
@@ -89,25 +144,29 @@ const ctx = canvasTexturas.getContext("2d");
 let canvasTexture = new THREE.CanvasTexture(canvasTexturas);
 
 window.aplicarTextura = async function(patron, boton) {
-    // Actualizar el botón activo
-    document.querySelectorAll('#patrones .opt').forEach(b => b.classList.remove('active'));
-    boton.classList.add('active');
+    patronActual = patron;
 
-    // 1. Pintamos el fondo del lienzo
-    ctx.fillStyle = patron === 'renos' ? '#c8102e' : '#1f6b4a';
+    // Actualizar el botón activo solo si se pulsó un botón de patrón
+    if (boton) {
+        document.querySelectorAll('#patrones .opt').forEach(b => b.classList.remove('active'));
+        boton.classList.add('active');
+    }
+
+    // 1. Pintamos el fondo del lienzo usando el colorSeleccionado actual
+    ctx.fillStyle = colorSeleccionado;
     ctx.fillRect(0, 0, 512, 512);
 
-    // 2. Dibujamos el diseño (Simulación de la textura)
+    // 2. Dibujamos el diseño encima
     ctx.fillStyle = '#fff';
     ctx.font = "40px Arial";
     ctx.fillText(patron === 'renos' ? '🦌 RENOS' : '❄️ COPOS', 100, 256);
 
-    // 3. Convertimos el Canvas en una textura de Three.js y la aplicamos
+    // 3. Convertimos el Canvas en textura de Three.js sin tinte adicional
+    modeloActual.material.color.setHex(0xffffff);
     canvasTexture.needsUpdate = true;
     modeloActual.material.map = canvasTexture;
     modeloActual.material.needsUpdate = true;
 };
-
 
 /* =====================================================
    6. VALIDACIÓN DE COMPRA (Requisito de Testing)
@@ -116,17 +175,21 @@ window.validarCompra = function() {
     const talla = document.getElementById('talla-select').value;
     const msg = document.getElementById('msg');
 
-  if (!corteSeleccionado) {
+    if (!corteSeleccionado) {
         msg.textContent = "Elige un modelo de suéter para continuar";
-        msg.className = "err"; // Pinta el texto de rojo
-    } else if (talla === "") {
+        msg.className = "err";
+} else if (talla === "") {
         msg.textContent = "Elige una talla para continuar";
-        msg.className = "err"; // Pinta el texto de rojo
+        msg.className = "err";
+
+    } else if (!colorSeleccionado || !colorValido) {
+        msg.textContent = "Elige un color para continuar";
+        msg.className = "err";
+    
     } else {
-        msg.textContent = `¡Excelente! ${corteSeleccionado} (Talla ${talla}) agregado al carrito.`;
-        msg.className = "ok";  // Pinta el texto de verde
+        msg.textContent = `¡Excelente! ${corteSeleccionado} color ${nombreColorSeleccionado} (Talla ${talla}) agregado al carrito.`;
+        msg.className = "ok";
     }
-   
 };
 
 /* =====================================================
