@@ -110,7 +110,7 @@ window.cambiarColor = function(colorHex, nombreColor, boton) {
     nombreColorSeleccionado = nombreColor || 'Personalizado';
 
     // 3. Pintar el modelo 3D con ese color (lo ya elegido se mantiene)
-    aplicarColorAlModelo();
+    //aplicarColorAlModelo();
 
     // 4. Marcar el botón elegido
     document.querySelectorAll('#colores .opt').forEach(b => b.classList.remove('active'));
@@ -120,7 +120,6 @@ window.cambiarColor = function(colorHex, nombreColor, boton) {
     actualizarEtiquetaVistaPrevia();
 };
 
-// Función para el cambio de modelo (Preparada para expansión)
 window.cargarModelo = function(nombre, boton) {
     try {
         // Guarda únicamente el último modelo elegido
@@ -155,7 +154,6 @@ window.cargarModelo = function(nombre, boton) {
 
         // mostrar nombre del corte (y color, si ya hay uno elegido)
         actualizarEtiquetaVistaPrevia();
-        aplicarColorAlModelo();
 
     } catch (error) {
         const tag = document.getElementById('tag');
@@ -169,7 +167,7 @@ window.cargarModelo = function(nombre, boton) {
 
     //las texturas se cargan correctamente pero las coordenadas UV de los modelos necesitan ser ajustadas, ya que no están cargando correctamente la textura.
     try {
-       //pruebaCargaTextura();
+       pruebaCargaTextura();
     } catch (error) {
         
     }
@@ -178,6 +176,9 @@ window.cargarModelo = function(nombre, boton) {
 function pruebaCargaTextura() {
     const textureLoader = new THREE.TextureLoader();
     const textura = textureLoader.load('texturas/plantilla.png');
+
+    textura.flipY = false;
+    textura.colorSpace = THREE.SRGBColorSpace;
 
     modeloActual.traverse((obj) => {
         if (obj.isMesh) {

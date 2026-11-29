@@ -40,7 +40,7 @@
     <aside>
 
       <section>
-        <h2>3. Cortes </h2>
+        <h2>1. Cortes </h2>
         <!-- ===Botones de tipos de suéter === -->
         <div class="opts" id="modelos">
           <button class="opt" onclick="cargarModelo('Suéter Clásico', this)">Suéter Clásico</button>
@@ -50,12 +50,24 @@
         </div>
       </section>
 
+      <section>
+        <h2>2. Color</h2>
+        <div class="opts" id="colores">
+          <button type="button" class="opt" onclick="cambiarColor('#9E2A2B', 'Rojo', this)">Rojo</button>
+          <button type="button" class="opt" onclick="cambiarColor('#2D4F3E', 'Verde', this)">Verde</button>
+          <button type="button" class="opt" onclick="cambiarColor('#1B2A4A', 'Azul', this)">Azul</button>
+          <button type="button" class="opt" onclick="cambiarColor('#F2EFE9', 'Blanco', this)">Blanco</button>
+          <button type="button" class="opt" onclick="cambiarColor('#1C1E21', 'Negro', this)">Negro</button>
+          <button type="button" class="opt" onclick="cambiarColor('#4E3629', 'Cafe', this)">Cafe</button>
+        </div>
+      </section>
+
       <!-- Menú desplegable de texturas (las opciones las crea app.js, sección 5) -->
       <section>
-        <h2>2. Texturas</h2>
+        <h2>3. Patrones</h2>
         <select id="textura-select"></select>
         <p id="msg-textura" role="status"></p>
-        <p class="lista-titulo">Texturas elegidas:</p>
+        <p class="lista-titulo">Patrones elegidos:</p>
         <ul id="lista-texturas"></ul>
       </section>
 
@@ -68,18 +80,6 @@
           <option value="M">Mediana (M)</option>
           <option value="G">Grande (G)</option>
         </select>
-      </section>
-
-      <section>
-        <h2>5. Color</h2>
-        <div class="opts" id="colores">
-          <button type="button" class="opt" onclick="cambiarColor('#9E2A2B', 'Rojo', this)">Rojo</button>
-          <button type="button" class="opt" onclick="cambiarColor('#2D4F3E', 'Verde', this)">Verde</button>
-          <button type="button" class="opt" onclick="cambiarColor('#1B2A4A', 'Azul', this)">Azul</button>
-          <button type="button" class="opt" onclick="cambiarColor('#F2EFE9', 'Blanco', this)">Blanco</button>
-          <button type="button" class="opt" onclick="cambiarColor('#1C1E21', 'Negro', this)">Negro</button>
-          <button type="button" class="opt" onclick="cambiarColor('#4E3629', 'Cafe', this)">Cafe</button>
-        </div>
       </section>
 <br> 
       <!-- Botón de Compra y Mensaje de Validación -->
