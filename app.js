@@ -1,5 +1,4 @@
 // Importación de las librerías de Three.js
-// Importación de las librerías de Three.js
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -51,16 +50,23 @@ controls.enableDamping = true;
 /* =====================================================
    4. CREACIÓN DEL MODELO 3D
    ===================================================== */
-// NOTA: Aquí se usaría GLTFLoader para cargar el .glb real.
-let modeloActual;
-const geometry = new THREE.CylinderGeometry(1.2, 1.2, 2.5, 32);
-const material = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.7 });
-modeloActual = new THREE.Mesh(geometry, material);
-scene.add(modeloActual);
 
-// Función para el cambio de modelo (Preparada para expansión)
+let sweater_cardigan;
+let sweater_classic;
+let sweater_turtleneck;
+let sweater_zip;
+precargarModelos();
+
+let modeloActual = sweater_classic;
+let escala = 3.5;
+
 let corteSeleccionado = null;
-let patronActual = null;
+
+/* ---------- COLOR DEL SUÉTER (Sprint 2, de tu compañero) ----------
+   Adaptado a los modelos .glb: un modelo cargado es un grupo con varias
+   partes (mallas), así que el color se aplica a cada una con traverse().
+   Si el usuario elige color antes que corte, se guarda y se aplica
+   cuando elija el corte. Al cambiar de corte se vuelve a aplicar. */
 let colorSeleccionado = null;
 let nombreColorSeleccionado = null;
 let colorValido = false;
@@ -73,98 +79,331 @@ function actualizarEtiquetaVistaPrevia() {
     tag.textContent = `${textoModelo}${textoColor}`;
 }
 
-// Valida que la cadena no esté vacía y sea un color hexadecimal válido (#RRGGBB)
+// Valida que sea un color hexadecimal válido (#RRGGBB)
 function esColorValido(colorHex) {
     return typeof colorHex === 'string' && /^#[0-9A-Fa-f]{6}$/.test(colorHex.trim());
 }
 
+// Pinta todas las partes del modelo actual con el color elegido
+function aplicarColorAlModelo() {
+    if (!colorSeleccionado || !modeloActual) return;
+    modeloActual.traverse((obj) => {
+        if (obj.isMesh) {
+            obj.material.color.set(colorSeleccionado);
+            obj.material.needsUpdate = true;
+        }
+    });
+}
+
 // Algoritmo: CambioColorModelo (Sprint 2)
 window.cambiarColor = function(colorHex, nombreColor, boton) {
-    // 1. Seleccionar color (Leer colorSeleccionado)
-    const entradaColor = colorHex;
-
+    // 1. Seleccionar color
     // 2. Validar color
-    if (!entradaColor || entradaColor.trim() === '' || !esColorValido(entradaColor)) {
+    if (!colorHex || colorHex.trim() === '' || !esColorValido(colorHex)) {
         colorValido = false;
         alert('Selecciona un color válido');
         return;
     }
 
     colorValido = true;
-    colorSeleccionado = entradaColor.trim();
+    colorSeleccionado = colorHex.trim();
     nombreColorSeleccionado = nombreColor || 'Personalizado';
 
-    // 3. Cargar color seleccionado (Three.js)
-    if (patronActual) {
-        // Si hay patrón activo, se mantiene material en blanco y se repinta el canvas
-        modeloActual.material.color.setHex(0xffffff);
-        aplicarTextura(patronActual);
-    } else {
-        modeloActual.material.map = null;
-        modeloActual.material.color.set(colorSeleccionado);
-    }
+    // 3. Pintar el modelo 3D con ese color (lo ya elegido se mantiene)
+    aplicarColorAlModelo();
 
-    // 4. Actualizar nuevo color (interfaz y material)
+    // 4. Marcar el botón elegido
     document.querySelectorAll('#colores .opt').forEach(b => b.classList.remove('active'));
-    if (boton) {
-        boton.classList.add('active');
-    }
-    modeloActual.material.needsUpdate = true;
+    if (boton) boton.classList.add('active');
 
-    // 5. Mostrar el color en el suéter (etiqueta de vista previa)
+    // 5. Actualizar la vista previa
     actualizarEtiquetaVistaPrevia();
 };
 
-// Función para el cambio de modelo/corte (Sprint 1)
+// Función para el cambio de modelo (Preparada para expansión)
 window.cargarModelo = function(nombre, boton) {
-    // Guarda únicamente el último modelo elegido
-    corteSeleccionado = nombre;
+    try {
+        // Guarda únicamente el último modelo elegido
+        corteSeleccionado = nombre;
 
-    // Resalta el botón seleccionado
-    document.querySelectorAll('#modelos .opt').forEach(b => b.classList.remove('active'));
-    boton.classList.add('active');
+        // Resalta el botón seleccionado
+        document.querySelectorAll('#modelos .opt').forEach(b => b.classList.remove('active'));
+        boton.classList.add('active');
 
-    // Actualiza la vista previa conservando talla y patrón previos
-    actualizarEtiquetaVistaPrevia();
+        scene.remove(modeloActual);
 
-    if (colorSeleccionado) {
-        modeloActual.material.color.set(colorSeleccionado);
-    } else {
-        modeloActual.material.color.setHex(0xc8102e);
+        switch(nombre) {
+            case 'Suéter Clásico':
+                modeloActual = sweater_classic;
+                break;
+
+            case 'Cuello Alto':
+                modeloActual = sweater_turtleneck;
+                break;
+
+            case 'Cárdigan':
+                modeloActual = sweater_cardigan;
+                break;
+
+            case 'Con Cierre':
+                modeloActual = sweater_zip;
+                break;
+        }
+
+        modeloActual.scale.set(escala, escala, escala);
+        scene.add(modeloActual);
+
+        // mostrar nombre del corte (y color, si ya hay uno elegido)
+        actualizarEtiquetaVistaPrevia();
+        aplicarColorAlModelo();
+
+    } catch (error) {
+        const tag = document.getElementById('tag');
+        if (tag) {
+            tag.textContent = `Vista previa 3D`;
+        }
+
+        alert("No se pudo cargar el modelo.");
+    }
+
+
+    //las texturas se cargan correctamente pero las coordenadas UV de los modelos necesitan ser ajustadas, ya que no están cargando correctamente la textura.
+    try {
+       //pruebaCargaTextura();
+    } catch (error) {
+        
     }
 };
+
+function pruebaCargaTextura() {
+    const textureLoader = new THREE.TextureLoader();
+    const textura = textureLoader.load('texturas/plantilla.png');
+
+    modeloActual.traverse((obj) => {
+        if (obj.isMesh) {
+            obj.material.map = textura;
+            obj.material.needsUpdate = true;
+        }
+    });
+}
+
+function precargarModelos() {
+    const loader = new GLTFLoader();
+    
+    loader.load('modelos/sweater_cardigan.glb', (gltf) => {
+        sweater_cardigan = gltf.scene;
+    });
+
+    loader.load('modelos/sweater_classic.glb', (gltf) => {
+        sweater_classic = gltf.scene;
+    });
+
+    loader.load('modelos/sweater_turtleneck.glb', (gltf) => {
+        sweater_turtleneck = gltf.scene;
+    });
+
+    loader.load('modelos/sweater_zip.glb', (gltf) => {
+        sweater_zip = gltf.scene;
+    });
+};
+
 
 /* =====================================================
    5. MENÚ DESPLEGABLE DE TEXTURAS
-   ===================================================== */
-// Creamos un canvas oculto en memoria
-const canvasTexturas = document.createElement("canvas");
-canvasTexturas.width = 512; 
-canvasTexturas.height = 512;
-const ctx = canvasTexturas.getContext("2d");
-let canvasTexture = new THREE.CanvasTexture(canvasTexturas);
+   =====================================================
 
-window.aplicarTextura = async function(patron, boton) {
-    // Actualizar el botón activo
-    if (boton) {
-        document.querySelectorAll('#patrones .opt').forEach(b => b.classList.remove('active'));
-        boton.classList.add('active');
+   ┌─ QUÉ HACE ESTA SECCIÓN ─────────────────────────────
+   │ 1. Crea un menú desplegable (<select id="textura-select">)
+   │    con el NOMBRE de cada textura, sin vista previa.
+   │ 2. Las opciones se generan solas a partir de
+   │    CATALOGO_TEXTURAS, separadas por tipo (Frente, Espalda,
+   │    Brazos...).
+   │ 3. Al elegir una textura, se carga el archivo desde la
+   │    carpeta "texturas/" y se AGREGA a la lista
+   │    `listaTexturas`. Nada más.
+   │ 4. Muestra la lista en pantalla para comprobar que sí se
+   │    guardó (y también la imprime en la consola del navegador).
+   │
+   ├─ QUÉ NO HACE (parte de la composición) ─────────────
+   │ - No mezcla las texturas en una sola imagen.
+   │ - No pone ninguna textura en el modelo 3D.
+   │ Eso se hace en la función `alCambiarListaTexturas()`
+   │ (punto 5.7), que ya se llama cada vez que la lista cambia.
+   │
+   ├─ CÓMO AGREGAR UNA TEXTURA NUEVA ────────────────────
+   │ 1. Copia el archivo (.png) a la carpeta "texturas/".
+   │ 2. Escribe su nombre de archivo en CATALOGO_TEXTURAS, en el
+   │    tipo que le toque (punto 5.1). Con eso aparece sola en
+   │    el menú.
+   │ (Una página web no puede leer qué archivos hay dentro de
+   │  una carpeta, por eso hay que listarlos aquí.)
+   │
+   └─ CÓMO PROBAR ───────────────────────────────────────
+     Elige una textura en el menú: debe aparecer en
+     "Texturas elegidas" y en la consola (F12) como
+     `listaTexturas`. También puedes escribir
+     `listaTexturas` directo en la consola.
+   ===================================================== */
+
+// 5.1 CATÁLOGO DE TEXTURAS --------------------------------
+// Carpeta donde están los archivos de textura.
+const CARPETA_TEXTURAS = 'texturas/';
+
+// Tipo de textura -> archivos que hay en la carpeta.
+// Los tipos vacíos [] no salen en el menú hasta que tengan archivos.
+const CATALOGO_TEXTURAS = {
+    'Frente':  ['plantilla.png'],
+    'Espalda': [],   // ejemplo: ['espalda_renos.png']
+    'Brazos':  []    // ejemplo: ['brazos_copos.png', 'brazos_rayas.png']
+};
+
+// 5.2 LISTA DE TEXTURAS ELEGIDAS ---------------------------
+// Aquí se van guardando las texturas que elige el usuario, en el
+// orden en que las eligió. Cada elemento tiene esta forma:
+//   {
+//     tipo:    'Frente',            // grupo del catálogo
+//     nombre:  'plantilla',         // nombre legible (el del menú)
+//     archivo: 'plantilla.png',     // archivo dentro de texturas/
+//     textura: THREE.Texture        // ya cargada; textura.image es la
+//   }                               // imagen (sirve para dibujarla en un canvas)
+const listaTexturas = [];
+window.listaTexturas = listaTexturas; // solo para poder revisarla desde la consola
+
+// 5.3 NOMBRE LEGIBLE ---------------------------------------
+// 'renos_rojos.png' -> 'renos rojos'
+function nombreLegible(archivo) {
+    return archivo.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+}
+
+// 5.4 CREAR EL MENÚ DESPLEGABLE ----------------------------
+// Recorre el catálogo y crea las opciones agrupadas por tipo.
+function crearMenuTexturas() {
+    const menu = document.getElementById('textura-select');
+    if (!menu) return;
+
+    menu.innerHTML = '<option value="">-- Elige una textura --</option>';
+
+    for (const [tipo, archivos] of Object.entries(CATALOGO_TEXTURAS)) {
+        if (archivos.length === 0) continue;   // tipo sin archivos: no se muestra
+
+        const grupo = document.createElement('optgroup');
+        grupo.label = tipo;
+
+        archivos.forEach(archivo => {
+            const opcion = document.createElement('option');
+            opcion.value = `${tipo}|${archivo}`;        // guarda tipo y archivo
+            opcion.textContent = nombreLegible(archivo);
+            grupo.appendChild(opcion);
+        });
+
+        menu.appendChild(grupo);
     }
 
-    // 1. Pintamos el fondo del lienzo
-    ctx.fillStyle = colorSeleccionado || (patron === 'renos' ? '#c8102e' : '#1f6b4a');
-    ctx.fillRect(0, 0, 512, 512);
+    menu.addEventListener('change', alElegirTextura);
+}
 
-    // 2. Dibujamos el diseño (Simulación de la textura)
-    ctx.fillStyle = '#fff';
-    ctx.font = "40px Arial";
-    ctx.fillText(patron === 'renos' ? '🦌 RENOS' : '❄️ COPOS', 100, 256);
+// 5.5 CUANDO EL USUARIO ELIGE UNA TEXTURA ------------------
+function alElegirTextura(evento) {
+    const menu = evento.target;
+    if (menu.value === '') return;
 
-    // 3. Convertimos el Canvas en una textura de Three.js y la aplicamos
-    canvasTexture.needsUpdate = true;
-    modeloActual.material.map = canvasTexture;
-    modeloActual.material.needsUpdate = true;
-};
+    const [tipo, archivo] = menu.value.split('|');
+    menu.value = '';   // regresa a "Elige una textura" para poder elegir otra enseguida
+
+    agregarTextura(tipo, archivo);
+}
+
+// Carga el archivo de la carpeta y, si todo sale bien, lo agrega a la lista.
+function agregarTextura(tipo, archivo) {
+    const nombre = nombreLegible(archivo);
+
+    // No se repite la misma textura. (Si se quiere permitir repetidas,
+    // basta con borrar este bloque.)
+    if (listaTexturas.some(t => t.tipo === tipo && t.archivo === archivo)) {
+        mostrarMensajeTextura(`"${nombre}" ya está en la lista`, 'err');
+        return;
+    }
+
+    new THREE.TextureLoader().load(
+        CARPETA_TEXTURAS + archivo,
+
+        // Se cargó bien -> se agrega a la lista
+        (textura) => {
+            textura.colorSpace = THREE.SRGBColorSpace;
+            listaTexturas.push({ tipo, nombre, archivo, textura });
+
+            mostrarListaTexturas();
+            mostrarMensajeTextura(`Textura agregada: ${nombre}`, 'ok');
+            console.log('listaTexturas:', listaTexturas);
+
+            alCambiarListaTexturas();
+        },
+
+        undefined,   // (progreso: no se usa)
+
+        // No se pudo cargar -> NO se agrega y se avisa
+        () => mostrarMensajeTextura(
+            `No se pudo cargar "${archivo}". Revisa que esté en la carpeta ${CARPETA_TEXTURAS}`, 'err')
+    );
+}
+
+// 5.6 MOSTRAR LA LISTA Y LOS MENSAJES EN PANTALLA -----------
+function mostrarListaTexturas() {
+    const ul = document.getElementById('lista-texturas');
+    if (!ul) return;
+
+    ul.innerHTML = '';
+
+    if (listaTexturas.length === 0) {
+        ul.innerHTML = '<li class="vacia">Ninguna todavía</li>';
+        return;
+    }
+
+    listaTexturas.forEach(t => {
+        const li = document.createElement('li');
+        li.textContent = `${t.tipo}: ${t.nombre}`;
+        ul.appendChild(li);
+    });
+}
+
+function mostrarMensajeTextura(texto, tipo) {
+    const msg = document.getElementById('msg-textura');
+    if (!msg) return;
+    msg.textContent = texto;
+    msg.className = tipo;   // 'ok' (verde) o 'err' (rojo)
+}
+
+// 5.7 ★ PUNTO DE ENGANCHE PARA LA COMPOSICIÓN ★ -------------
+// Esta función se ejecuta CADA VEZ que se agrega una textura a la
+// lista (la lista ya viene actualizada en `listaTexturas`).
+//
+// Aquí empieza la parte de la composición:
+//   1. Crear una base TRANSPARENTE (un canvas sin pintar el fondo).
+//   2. Mezclar sobre ella, en orden, todas las texturas de la lista.
+//   3. Guardar el resultado como la textura final única.
+//   4. Ponerla en el modelo 3D (tarjeta "carga de la textura final").
+//
+// Idea para empezar (NO está implementada, es solo una guía):
+//
+//   const canvas = document.createElement('canvas');
+//   canvas.width = canvas.height = 512;
+//   const ctx = canvas.getContext('2d');          // sin fillRect = base transparente
+//   listaTexturas.forEach(t => ctx.drawImage(t.textura.image, 0, 0, 512, 512));
+//   const compuesta = new THREE.CanvasTexture(canvas);
+//   modeloActual.traverse(obj => {
+//       if (obj.isMesh) { obj.material.map = compuesta; obj.material.needsUpdate = true; }
+//   });
+//
+// Ojo: como dice el comentario de arriba (cargarModelo), las
+// coordenadas UV de los modelos todavía hay que ajustarlas para que
+// la textura se vea bien sobre el suéter.
+function alCambiarListaTexturas() {
+    // TODO (composición): escribir aquí la lógica.
+}
+
+// Arranque del menú
+crearMenuTexturas();
+mostrarListaTexturas();
 
 
 /* =====================================================
@@ -177,14 +416,12 @@ window.validarCompra = function() {
     if (!corteSeleccionado) {
         msg.textContent = "Elige un modelo de suéter para continuar";
         msg.className = "err";
-} else if (talla === "") {
+    } else if (talla === "") {
         msg.textContent = "Elige una talla para continuar";
         msg.className = "err";
-
     } else if (!colorSeleccionado || !colorValido) {
         msg.textContent = "Elige un color para continuar";
         msg.className = "err";
-    
     } else {
         msg.textContent = `¡Excelente! ${corteSeleccionado} color ${nombreColorSeleccionado} (Talla ${talla}) agregado al carrito.`;
         msg.className = "ok";
