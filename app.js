@@ -1,4 +1,5 @@
 // Importación de las librerías de Three.js
+// Importación de las librerías de Three.js
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -59,7 +60,7 @@ scene.add(modeloActual);
 
 // Función para el cambio de modelo (Preparada para expansión)
 let corteSeleccionado = null;
-let patronActual = 'renos';
+let patronActual = null;
 let colorSeleccionado = null;
 let nombreColorSeleccionado = null;
 let colorValido = false;
@@ -124,49 +125,17 @@ window.cargarModelo = function(nombre, boton) {
     boton.classList.add('active');
 
     // Actualiza la vista previa conservando talla y patrón previos
-    const tag = document.getElementById('tag');
-    if (tag) {
-        tag.textContent = `Vista previa 3D: ${corteSeleccionado}`;
-    }
+    actualizarEtiquetaVistaPrevia();
 
-    modeloActual.material.color.setHex(0xc8102e);
+    if (colorSeleccionado) {
+        modeloActual.material.color.set(colorSeleccionado);
+    } else {
+        modeloActual.material.color.setHex(0xc8102e);
+    }
 };
 
 /* =====================================================
    5. MENÚ DESPLEGABLE DE TEXTURAS
-   =====================================================
-
-   ┌─ QUÉ HACE ESTA SECCIÓN ─────────────────────────────
-   │ 1. Crea un menú desplegable (<select id="textura-select">)
-   │    con el NOMBRE de cada textura, sin vista previa.
-   │ 2. Las opciones se generan solas a partir de
-   │    CATALOGO_TEXTURAS, separadas por tipo (Frente, Espalda,
-   │    Brazos...).
-   │ 3. Al elegir una textura, se carga el archivo desde la
-   │    carpeta "texturas/" y se AGREGA a la lista
-   │    `listaTexturas`. Nada más.
-   │ 4. Muestra la lista en pantalla para comprobar que sí se
-   │    guardó (y también la imprime en la consola del navegador).
-   │
-   ├─ QUÉ NO HACE (parte de la composición) ─────────────
-   │ - No mezcla las texturas en una sola imagen.
-   │ - No pone ninguna textura en el modelo 3D.
-   │ Eso se hace en la función `alCambiarListaTexturas()`
-   │ (punto 5.7), que ya se llama cada vez que la lista cambia.
-   │
-   ├─ CÓMO AGREGAR UNA TEXTURA NUEVA ────────────────────
-   │ 1. Copia el archivo (.png) a la carpeta "texturas/".
-   │ 2. Escribe su nombre de archivo en CATALOGO_TEXTURAS, en el
-   │    tipo que le toque (punto 5.1). Con eso aparece sola en
-   │    el menú.
-   │ (Una página web no puede leer qué archivos hay dentro de
-   │  una carpeta, por eso hay que listarlos aquí.)
-   │
-   └─ CÓMO PROBAR ───────────────────────────────────────
-     Elige una textura en el menú: debe aparecer en
-     "Texturas elegidas" y en la consola (F12) como
-     `listaTexturas`. También puedes escribir
-     `listaTexturas` directo en la consola.
    ===================================================== */
 // Creamos un canvas oculto en memoria
 const canvasTexturas = document.createElement("canvas");
@@ -177,11 +146,13 @@ let canvasTexture = new THREE.CanvasTexture(canvasTexturas);
 
 window.aplicarTextura = async function(patron, boton) {
     // Actualizar el botón activo
-    document.querySelectorAll('#patrones .opt').forEach(b => b.classList.remove('active'));
-    boton.classList.add('active');
+    if (boton) {
+        document.querySelectorAll('#patrones .opt').forEach(b => b.classList.remove('active'));
+        boton.classList.add('active');
+    }
 
     // 1. Pintamos el fondo del lienzo
-    ctx.fillStyle = patron === 'renos' ? '#c8102e' : '#1f6b4a';
+    ctx.fillStyle = colorSeleccionado || (patron === 'renos' ? '#c8102e' : '#1f6b4a');
     ctx.fillRect(0, 0, 512, 512);
 
     // 2. Dibujamos el diseño (Simulación de la textura)
