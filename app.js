@@ -225,7 +225,8 @@ const CARPETA_TEXTURAS = 'texturas/';
 // Tipo de textura -> archivos que hay en la carpeta.
 // Los tipos vacíos [] no salen en el menú hasta que tengan archivos.
 const CATALOGO_TEXTURAS = {
-'Frente':  ['reno.png', 'copos.png' , 'arboles.png'],
+    'Cuerpo completo': ['arboles completo.png', 'bastones.png', 'copos completo.png', 'nordico.png'],
+    'Frente':  ['reno.png', 'copos.png' , 'arboles.png'],
     'Espalda': ['reno.png', 'copos.png' ,'arboles.png'],
     'Brazos':  ['franjas.png']
 };
