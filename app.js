@@ -225,9 +225,9 @@ const CARPETA_TEXTURAS = 'texturas/';
 // Tipo de textura -> archivos que hay en la carpeta.
 // Los tipos vacíos [] no salen en el menú hasta que tengan archivos.
 const CATALOGO_TEXTURAS = {
-    'Frente':  ['plantilla.png'],
-    'Espalda': [],   // ejemplo: ['espalda_renos.png']
-    'Brazos':  []    // ejemplo: ['brazos_copos.png', 'brazos_rayas.png']
+'Frente':  ['reno.png', 'copos.png' , 'arboles.png'],
+    'Espalda': ['reno.png', 'copos.png' ,'arboles.png'],
+    'Brazos':  ['franjas.png']
 };
 
 // 5.2 LISTA DE TEXTURAS ELEGIDAS ---------------------------
@@ -387,22 +387,31 @@ function alCambiarListaTexturas() {
 
     const ctx = canvas.getContext('2d');
     
-    //dibuja el color como fondo
+    // Dibuja el color como fondo
     ctx.fillStyle = colorSeleccionado;
     ctx.fillRect(0, 0, T_WIDTH, T_HEIGHT);
 
-    //dibuja la lista de texturas
-    listaTexturas.forEach(
-        //t => ctx.drawImage(t.textura.image, 0, 0, T_WIDTH, T_HEIGHT)
-        t => ctx.drawImage(t.textura.image, 0, 0)
-    )
+    // Dibuja cada textura en Frente (x=1024) o Espalda (x=0 / x=2048)
+    const mitad = T_WIDTH / 2;
+    listaTexturas.forEach(t => {
+        const esBaseEspalda = t.archivo.toLowerCase().includes('arbol');
+        const invertirLado =
+            (t.tipo === 'Espalda' && !esBaseEspalda) ||
+            (t.tipo === 'Frente' && esBaseEspalda);
 
-    //dibujar la textura base para colorear los botones y cierres
+        if (invertirLado) {
+            ctx.drawImage(t.textura.image, -mitad, 0, T_WIDTH, T_HEIGHT);
+            ctx.drawImage(t.textura.image, mitad, 0, T_WIDTH, T_HEIGHT);
+        } else {
+            ctx.drawImage(t.textura.image, 0, 0, T_WIDTH, T_HEIGHT);
+        }
+    });
+
+    // Dibuja la textura base para colorear botones y cierres
     ctx.drawImage(imgBase, 0, 0, T_WIDTH, T_HEIGHT);
 
-    //obtener la textura final
+    // Obtener la textura final
     texturaFinal = new THREE.CanvasTexture(canvas);
-
     texturaFinal.flipY = false;
     texturaFinal.colorSpace = THREE.SRGBColorSpace;
 
@@ -416,6 +425,31 @@ mostrarListaTexturas();
 
 //IMPLEMENTAR EN LA TARJETA DEL ALGORITMO DE CARGA DE TEXTURA FINAL
 function dibujarTexturas() {
+    // Si todavía no se elige corte 3D, espera a que cargarModelo() la llame
+    if (!modeloActual) return;
+
+    // Si texturaFinal aún no se genera, la construye primero
+    if (!texturaFinal) {
+        alCambiarListaTexturas();
+        return;
+    }
+
+    // Validación de textura compuesta
+    if (!texturaFinal.image) {
+        mostrarMensajeTextura('No se pudo cargar la textura final compuesta.', 'err');
+        alert('No se pudo cargar la textura final.');
+        return;
+    }
+
+    // Asignar texturaFinal a cada malla del modelo 3D activo
+    texturaFinal.needsUpdate = true;
+    modeloActual.traverse((child) => {
+        if (child.isMesh && child.material) {
+            child.material.color.setHex(0xffffff);
+            child.material.map = texturaFinal;
+            child.material.needsUpdate = true;
+        }
+    });
 }
 
 
