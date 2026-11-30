@@ -67,7 +67,7 @@ let corteSeleccionado = null;
    partes (mallas), así que el color se aplica a cada una con traverse().
    Si el usuario elige color antes que corte, se guarda y se aplica
    cuando elija el corte. Al cambiar de corte se vuelve a aplicar. */
-let colorSeleccionado = null;
+let colorSeleccionado = '#FFFFFF';
 let nombreColorSeleccionado = null;
 let colorValido = false;
 
@@ -84,17 +84,6 @@ function esColorValido(colorHex) {
     return typeof colorHex === 'string' && /^#[0-9A-Fa-f]{6}$/.test(colorHex.trim());
 }
 
-// Pinta todas las partes del modelo actual con el color elegido
-function aplicarColorAlModelo() {
-    if (!colorSeleccionado || !modeloActual) return;
-    modeloActual.traverse((obj) => {
-        if (obj.isMesh) {
-            obj.material.color.set(colorSeleccionado);
-            obj.material.needsUpdate = true;
-        }
-    });
-}
-
 // Algoritmo: CambioColorModelo (Sprint 2)
 window.cambiarColor = function(colorHex, nombreColor, boton) {
     // 1. Seleccionar color
@@ -109,8 +98,10 @@ window.cambiarColor = function(colorHex, nombreColor, boton) {
     colorSeleccionado = colorHex.trim();
     nombreColorSeleccionado = nombreColor || 'Personalizado';
 
-    // 3. Pintar el modelo 3D con ese color (lo ya elegido se mantiene)
-    //aplicarColorAlModelo();
+    /*MODIFICACIÓN: en lugar de agregar el color directamente al modelo se guarda el hex y
+    se recompone la textura, dibujando el fondo con el color seleccionado. Esto hace que 
+    solo el fondo tenga el color, en lugar de modificar el color de todas las texturas.*/
+    alCambiarListaTexturas();
 
     // 4. Marcar el botón elegido
     document.querySelectorAll('#colores .opt').forEach(b => b.classList.remove('active'));
@@ -155,6 +146,9 @@ window.cargarModelo = function(nombre, boton) {
         // mostrar nombre del corte (y color, si ya hay uno elegido)
         actualizarEtiquetaVistaPrevia();
 
+        //cargar la textura
+        dibujarTexturas();
+
     } catch (error) {
         const tag = document.getElementById('tag');
         if (tag) {
@@ -163,30 +157,8 @@ window.cargarModelo = function(nombre, boton) {
 
         alert("No se pudo cargar el modelo.");
     }
-
-
-    //las texturas se cargan correctamente pero las coordenadas UV de los modelos necesitan ser ajustadas, ya que no están cargando correctamente la textura.
-    try {
-       pruebaCargaTextura();
-    } catch (error) {
-        
-    }
 };
 
-function pruebaCargaTextura() {
-    const textureLoader = new THREE.TextureLoader();
-    const textura = textureLoader.load('texturas/plantilla.png');
-
-    textura.flipY = false;
-    textura.colorSpace = THREE.SRGBColorSpace;
-
-    modeloActual.traverse((obj) => {
-        if (obj.isMesh) {
-            obj.material.map = textura;
-            obj.material.needsUpdate = true;
-        }
-    });
-}
 
 function precargarModelos() {
     const loader = new GLTFLoader();
@@ -267,7 +239,7 @@ const CATALOGO_TEXTURAS = {
 //     archivo: 'plantilla.png',     // archivo dentro de texturas/
 //     textura: THREE.Texture        // ya cargada; textura.image es la
 //   }                               // imagen (sirve para dibujarla en un canvas)
-const listaTexturas = [];
+let listaTexturas = [];
 window.listaTexturas = listaTexturas; // solo para poder revisarla desde la consola
 
 // 5.3 NOMBRE LEGIBLE ---------------------------------------
@@ -318,10 +290,12 @@ function alElegirTextura(evento) {
 function agregarTextura(tipo, archivo) {
     const nombre = nombreLegible(archivo);
 
-    // No se repite la misma textura. (Si se quiere permitir repetidas,
-    // basta con borrar este bloque.)
+    //Eliminar la textura si se volvió a seleccionar
     if (listaTexturas.some(t => t.tipo === tipo && t.archivo === archivo)) {
-        mostrarMensajeTextura(`"${nombre}" ya está en la lista`, 'err');
+        listaTexturas = listaTexturas.filter(t => !(t.tipo === tipo && t.archivo === archivo));
+        mostrarMensajeTextura(`"${nombre}" fue eliminado.`, 'err');
+        mostrarListaTexturas();
+        alCambiarListaTexturas();
         return;
     }
 
@@ -394,17 +368,55 @@ function mostrarMensajeTextura(texto, tipo) {
 //   modeloActual.traverse(obj => {
 //       if (obj.isMesh) { obj.material.map = compuesta; obj.material.needsUpdate = true; }
 //   });
-//
-// Ojo: como dice el comentario de arriba (cargarModelo), las
-// coordenadas UV de los modelos todavía hay que ajustarlas para que
-// la textura se vea bien sobre el suéter.
+
+
+let texturaFinal = null;
+
+const T_WIDTH = 2048;
+const T_HEIGHT = 2048;
+
+//textura base para colorear los botones y cierres
+const imgBase = new Image();
+imgBase.addEventListener('load', () => alCambiarListaTexturas());  // redibuja al terminar de cargar
+imgBase.src = 'texturas/base.png';
+
 function alCambiarListaTexturas() {
-    // TODO (composición): escribir aquí la lógica.
+    const canvas = document.createElement('canvas');
+    canvas.width = T_WIDTH;
+    canvas.height = T_HEIGHT;
+
+    const ctx = canvas.getContext('2d');
+    
+    //dibuja el color como fondo
+    ctx.fillStyle = colorSeleccionado;
+    ctx.fillRect(0, 0, T_WIDTH, T_HEIGHT);
+
+    //dibuja la lista de texturas
+    listaTexturas.forEach(
+        //t => ctx.drawImage(t.textura.image, 0, 0, T_WIDTH, T_HEIGHT)
+        t => ctx.drawImage(t.textura.image, 0, 0)
+    )
+
+    //dibujar la textura base para colorear los botones y cierres
+    ctx.drawImage(imgBase, 0, 0, T_WIDTH, T_HEIGHT);
+
+    //obtener la textura final
+    texturaFinal = new THREE.CanvasTexture(canvas);
+
+    texturaFinal.flipY = false;
+    texturaFinal.colorSpace = THREE.SRGBColorSpace;
+
+    dibujarTexturas();
 }
 
 // Arranque del menú
 crearMenuTexturas();
 mostrarListaTexturas();
+
+
+//IMPLEMENTAR EN LA TARJETA DEL ALGORITMO DE CARGA DE TEXTURA FINAL
+function dibujarTexturas() {
+}
 
 
 /* =====================================================
